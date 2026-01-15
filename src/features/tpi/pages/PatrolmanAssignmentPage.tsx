@@ -1,147 +1,404 @@
-import { PageHeader } from "@/components/common/PageHeader";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { useState, useEffect } from "react";
+import { Link, useParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-import { UserPlus, Users, Search } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { EsriMap } from "@/components/map/EsriMap";
+import { Table, TableBody, TableCell, TableRow } from "@/components/ui/table";
+import {
+  DndContext,
+  closestCenter,
+  KeyboardSensor,
+  PointerSensor,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+} from "@dnd-kit/core";
+import {
+  arrayMove,
+  SortableContext,
+  sortableKeyboardCoordinates,
+  verticalListSortingStrategy,
+  useSortable,
+} from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
+import {
+  ChevronLeft,
+  Search,
+  Calendar,
+  Trash2,
+  GripVertical,
+  Plus,
+  Loader2,
+} from "lucide-react";
+import { patrolsApi } from "@/api";
+import type { Checkpoint } from "@/types";
 
 /**
- * Patrolman Assignment page for TPI Engineers
+ * Sortable Checkpoint Row Component
+ */
+function SortableCheckpointRow({
+  checkpoint,
+  onDelete,
+}: {
+  checkpoint: Checkpoint;
+  onDelete: (id: string) => void;
+}) {
+  const { attributes, listeners, setNodeRef, transform, transition } =
+    useSortable({ id: checkpoint.id });
+
+  const style = {
+    transform: CSS.Transform.toString(transform),
+    transition,
+  };
+
+  return (
+    <TableRow
+      ref={setNodeRef}
+      style={style}
+      className="group hover:bg-transparent border-gray-100"
+    >
+      <TableCell className="w-12">
+        <button
+          {...attributes}
+          {...listeners}
+          className="cursor-grab active:cursor-grabbing text-gray-300 hover:text-gray-500"
+        >
+          <GripVertical className="h-4 w-4" />
+        </button>
+      </TableCell>
+      <TableCell className="w-24">
+        <div className="space-y-1">
+          <p className="text-[10px] text-red-500 font-bold uppercase tracking-tighter">
+            Point *
+          </p>
+          <Input
+            value={checkpoint.sequence}
+            readOnly
+            className="h-10 bg-gray-50 border-none text-xs font-medium"
+          />
+        </div>
+      </TableCell>
+      <TableCell className="flex-1 min-w-[200px]">
+        <div className="space-y-1">
+          <p className="text-[10px] text-red-500 font-bold uppercase tracking-tighter">
+            Name *
+          </p>
+          <Input
+            defaultValue={checkpoint.name}
+            className="h-10 border-0 border-b border-gray-200 rounded-none bg-transparent px-0 text-xs focus-visible:ring-0 focus-visible:border-blue-600"
+          />
+        </div>
+      </TableCell>
+      <TableCell className="min-w-[200px]">
+        <div className="space-y-1">
+          <p className="text-[10px] text-red-500 font-bold uppercase tracking-tighter">
+            Location *
+          </p>
+          <Input
+            value={`${checkpoint.latitude}, ${checkpoint.longitude}`}
+            readOnly
+            className="h-10 border-0 border-b border-gray-200 rounded-none bg-transparent px-0 text-xs focus-visible:ring-0"
+          />
+        </div>
+      </TableCell>
+      <TableCell className="w-48">
+        <div className="space-y-1">
+          <p className="text-[10px] text-red-500 font-bold uppercase tracking-tighter">
+            Checkpoint *
+          </p>
+          <Input
+            defaultValue={checkpoint.type}
+            className="h-10 bg-gray-50 border-none text-xs font-medium"
+          />
+        </div>
+      </TableCell>
+      <TableCell className="w-12">
+        <Button
+          variant="ghost"
+          size="icon"
+          className="text-blue-600 hover:bg-blue-50"
+          onClick={() => onDelete(checkpoint.id)}
+        >
+          <Trash2 className="h-4 w-4" />
+        </Button>
+      </TableCell>
+    </TableRow>
+  );
+}
+
+/**
+ * Patrol Assignment page redesigned for high-fidelity compliance
  */
 function PatrolmanAssignmentPage() {
+  const { routeId } = useParams<{ routeId?: string }>();
+  const [checkpoints, setCheckpoints] = useState<Checkpoint[]>([]);
+  const [isLoading, setIsLoading] = useState(false);
+
+  useEffect(() => {
+    if (routeId) {
+      const fetchRoute = async () => {
+        setIsLoading(true);
+        try {
+          const route = await patrolsApi.getRouteById(routeId);
+          if (route) {
+            // Map status and type for initial data
+            setCheckpoints(
+              route.checkpoints.map((cp) => ({
+                ...cp,
+                status: cp.status || "pending",
+                type:
+                  cp.type ||
+                  (cp.sequence === 1
+                    ? "Start point"
+                    : cp.sequence === route.checkpoints.length
+                    ? "End point"
+                    : "Steel pipeline"),
+              }))
+            );
+          }
+        } finally {
+          setIsLoading(false);
+        }
+      };
+      fetchRoute();
+    } else {
+      // Default initial state
+      setCheckpoints([
+        {
+          id: "1",
+          sequence: 1,
+          name: "Chembur naka",
+          latitude: 40.712683,
+          longitude: -74.006027,
+          status: "pending",
+          type: "Start point",
+        },
+        {
+          id: "2",
+          sequence: 2,
+          name: "Valve station 1",
+          latitude: 40.712683,
+          longitude: -74.006027,
+          status: "pending",
+          type: "Steel pipeline",
+        },
+        {
+          id: "3",
+          sequence: 3,
+          name: "Junction box 2",
+          latitude: 40.712683,
+          longitude: -74.006027,
+          status: "pending",
+          type: "Steel pipeline",
+        },
+        {
+          id: "4",
+          sequence: 4,
+          name: "End point",
+          latitude: 40.712683,
+          longitude: -74.006027,
+          status: "pending",
+          type: "End point",
+        },
+      ]);
+    }
+  }, [routeId]);
+
+  const sensors = useSensors(
+    useSensor(PointerSensor),
+    useSensor(KeyboardSensor, {
+      coordinateGetter: sortableKeyboardCoordinates,
+    })
+  );
+
+  const handleDragEnd = (event: DragEndEvent) => {
+    const { active, over } = event;
+    if (over && active.id !== over.id) {
+      setCheckpoints((items) => {
+        const oldIndex = items.findIndex((item) => item.id === active.id);
+        const newIndex = items.findIndex((item) => item.id === over.id);
+        const newItems = arrayMove(items, oldIndex, newIndex);
+        return newItems.map((item, idx) => ({ ...item, sequence: idx + 1 }));
+      });
+    }
+  };
+
+  const handleDelete = (id: string) => {
+    setCheckpoints((prev) => {
+      const filtered = prev.filter((cp) => cp.id !== id);
+      return filtered.map((cp, idx) => ({ ...cp, sequence: idx + 1 }));
+    });
+  };
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center min-h-screen">
+        <Loader2 className="h-8 w-8 animate-spin text-blue-600" />
+      </div>
+    );
+  }
+
   return (
-    <div className="space-y-6">
-      <PageHeader
-        title="Patrolman Assignment"
-        description="Assign patrolmen for regular network patrolling"
-      >
-        <Button>
-          <UserPlus className="mr-2 h-4 w-4" />
-          New Assignment
-        </Button>
-      </PageHeader>
+    <div className="bg-[#F0F4F8] -m-6 p-6 space-y-6 min-h-screen text-left">
+      {/* Back button */}
+      <div className="flex items-center text-blue-600 text-xs font-bold gap-1">
+        <ChevronLeft className="h-4 w-4" />
+        <Link to="/assignments/list" className="hover:underline">
+          Back
+        </Link>
+      </div>
 
-      <div className="grid gap-4 md:grid-cols-3">
-        <Card className="md:col-span-2">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Users className="h-5 w-5" />
-              Available Patrolmen
-            </CardTitle>
-            <CardDescription>
-              Select patrolmen to assign to routes
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-4">
-              <div className="flex items-center gap-2">
-                <Search className="h-4 w-4 text-muted-foreground" />
-                <input
-                  type="text"
-                  placeholder="Search patrolmen..."
-                  className="flex-1 bg-transparent border-b border-input px-2 py-1 text-sm focus:outline-none focus:border-primary"
-                />
-              </div>
+      <div className="bg-white border border-gray-100 shadow-sm p-8 space-y-10">
+        <h1 className="text-xl font-bold text-gray-900">Patrol route</h1>
 
-              <div className="space-y-2">
-                <PatrolmanCard
-                  name="Vijay Patel"
-                  status="Available"
-                  experience="5 years"
-                />
-                <PatrolmanCard
-                  name="Ravi Kumar"
-                  status="On Duty"
-                  experience="3 years"
-                />
-                <PatrolmanCard
-                  name="Suresh Singh"
-                  status="Available"
-                  experience="7 years"
-                />
-                <PatrolmanCard
-                  name="Anil Sharma"
-                  status="Off Duty"
-                  experience="2 years"
+        {/* Map Section */}
+        <div className="h-[400px] border border-gray-100 rounded-sm overflow-hidden bg-blue-50 relative group">
+          <EsriMap checkpoints={checkpoints} zoom={13} />
+          {/* Search Overlay */}
+          <div className="absolute top-6 left-6 w-[350px] bg-white shadow-lg pointer-events-auto z-50">
+            <div className="p-4 space-y-3">
+              <p className="text-[10px] text-gray-500 font-black uppercase tracking-tighter">
+                Search area
+              </p>
+              <div className="relative">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+                <Input
+                  placeholder="Enter a location"
+                  className="pl-10 h-10 border-gray-100 bg-white text-xs rounded-none focus-visible:ring-1 focus-visible:ring-blue-200"
                 />
               </div>
             </div>
-          </CardContent>
-        </Card>
+          </div>
+        </div>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>Routes</CardTitle>
-            <CardDescription>Active patrol routes</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-2">
-              <RouteItem name="Sector A-1" status="Needs Assignment" />
-              <RouteItem name="Sector B-2" status="Assigned" />
-              <RouteItem name="Sector C-3" status="Needs Assignment" />
-              <RouteItem name="Sector D-4" status="Assigned" />
+        {/* Route Details */}
+        <div className="space-y-6">
+          <h2 className="text-sm font-bold text-gray-900">Route details</h2>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+            <div className="space-y-1.5">
+              <p className="text-[10px] text-red-500 font-bold uppercase tracking-tighter">
+                Start date *
+              </p>
+              <div className="relative">
+                <Input
+                  value="20 Nov, 2025"
+                  readOnly
+                  className="h-10 bg-white border-gray-100 text-xs font-bold pr-10"
+                />
+                <Calendar className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+              </div>
             </div>
-          </CardContent>
-        </Card>
-      </div>
-    </div>
-  );
-}
-
-function PatrolmanCard({
-  name,
-  status,
-  experience,
-}: {
-  name: string;
-  status: string;
-  experience: string;
-}) {
-  const statusColor =
-    status === "Available"
-      ? "text-green-600"
-      : status === "On Duty"
-      ? "text-blue-600"
-      : "text-gray-500";
-
-  return (
-    <div className="flex items-center justify-between p-3 rounded-lg border hover:bg-muted/50 cursor-pointer">
-      <div className="flex items-center gap-3">
-        <div className="h-10 w-10 rounded-full bg-muted flex items-center justify-center font-medium">
-          {name.charAt(0)}
+            <div className="space-y-1.5">
+              <p className="text-[10px] text-red-500 font-bold uppercase tracking-tighter">
+                End date *
+              </p>
+              <div className="relative">
+                <Input
+                  value="20 Dec, 2025"
+                  readOnly
+                  className="h-10 bg-white border-gray-100 text-xs font-bold pr-10"
+                />
+                <Calendar className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+              </div>
+            </div>
+            <div className="space-y-1.5">
+              <p className="text-[10px] text-red-500 font-bold uppercase tracking-tighter">
+                Route distance *
+              </p>
+              <Input
+                value="12.4 km"
+                readOnly
+                className="h-10 bg-gray-50 border-none text-xs font-medium"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <p className="text-[10px] text-red-500 font-bold uppercase tracking-tighter">
+                Total checkpoints *
+              </p>
+              <Input
+                value={checkpoints.length.toString()}
+                readOnly
+                className="h-10 bg-gray-50 border-none text-xs font-medium"
+              />
+            </div>
+          </div>
         </div>
-        <div>
-          <p className="font-medium">{name}</p>
-          <p className="text-sm text-muted-foreground">{experience}</p>
+
+        {/* Checkpoint Details */}
+        <div className="space-y-6 pt-4">
+          <h2 className="text-sm font-bold text-gray-900">
+            Checkpoint details
+          </h2>
+          <div className="border border-gray-100 rounded-sm">
+            <DndContext
+              sensors={sensors}
+              collisionDetection={closestCenter}
+              onDragEnd={handleDragEnd}
+            >
+              <Table>
+                <TableBody>
+                  <SortableContext
+                    items={checkpoints.map((cp) => cp.id)}
+                    strategy={verticalListSortingStrategy}
+                  >
+                    {checkpoints.map((cp) => (
+                      <SortableCheckpointRow
+                        key={cp.id}
+                        checkpoint={cp}
+                        onDelete={handleDelete}
+                      />
+                    ))}
+                  </SortableContext>
+                </TableBody>
+              </Table>
+            </DndContext>
+          </div>
+          <Button
+            variant="outline"
+            className="text-blue-600 border-blue-200 text-xs font-bold h-10 gap-2"
+          >
+            <Plus className="h-4 w-4" /> Add checkpoint
+          </Button>
         </div>
-      </div>
-      <span className={`text-sm font-medium ${statusColor}`}>{status}</span>
-    </div>
-  );
-}
 
-function RouteItem({ name, status }: { name: string; status: string }) {
-  const needsAssignment = status === "Needs Assignment";
+        {/* Patrolman Details */}
+        <div className="space-y-6 pt-10 border-t">
+          <h2 className="text-sm font-bold text-gray-900">Patrolman details</h2>
+          <div className="space-y-2">
+            <p className="text-[10px] text-red-500 font-bold uppercase tracking-tighter">
+              Select patrolman *
+            </p>
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <p className="text-[11px] text-gray-500">
+                Please select a patrolman for this project
+              </p>
+              <Button
+                variant="outline"
+                className="border-blue-500 text-blue-600 font-bold rounded-full px-8 text-xs h-10"
+              >
+                Select patrolman
+              </Button>
+            </div>
+          </div>
+        </div>
 
-  return (
-    <div
-      className={`p-3 rounded-lg border ${
-        needsAssignment ? "border-amber-200 bg-amber-50" : ""
-      }`}
-    >
-      <div className="flex items-center justify-between">
-        <span className="font-medium">{name}</span>
-        <span
-          className={`text-xs ${
-            needsAssignment ? "text-amber-600" : "text-green-600"
-          }`}
-        >
-          {status}
-        </span>
+        {/* Action Buttons Footer */}
+        <div className="flex flex-col md:flex-row items-center justify-between gap-4 pt-10 border-t">
+          <Button
+            variant="outline"
+            className="border-blue-500 text-blue-600 font-bold rounded-full px-12 text-xs h-12"
+          >
+            Cancel
+          </Button>
+          <div className="flex items-center gap-4">
+            <Button variant="ghost" className="text-blue-600 font-bold text-xs">
+              Save as draft
+            </Button>
+            <Button className="bg-[#1556B8] hover:bg-blue-700 text-white font-bold rounded-full px-12 text-xs h-12">
+              Assign patrolman
+            </Button>
+          </div>
+        </div>
       </div>
     </div>
   );

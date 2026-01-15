@@ -16,6 +16,9 @@ const UnauthorizedPage = lazy(
 const PatrolmanAssignmentPage = lazy(
   () => import("@/features/tpi/pages/PatrolmanAssignmentPage")
 );
+const AssignmentListPage = lazy(
+  () => import("@/features/tpi/pages/AssignmentListPage")
+);
 const ScheduleViewPage = lazy(
   () => import("@/features/tpi/pages/ScheduleViewPage")
 );
@@ -86,12 +89,20 @@ export const routesConfig: RouteConfig[] = [
 
   // ========== TPI Engineer Routes ==========
   {
-    path: "/assignments/patrolman",
+    path: "/assignments/list",
+    element: AssignmentListPage,
+    access: "role-based",
+    roles: ["TPI_Engineer"],
+    layout: "app",
+    title: "Patrol Assignments",
+  },
+  {
+    path: "/assignments/patrolman/:routeId?",
     element: PatrolmanAssignmentPage,
     access: "role-based",
     roles: ["TPI_Engineer"],
     layout: "app",
-    title: "Patrolman Assignment",
+    title: "Assign Patrolman",
   },
   {
     path: "/assignments/schedule",

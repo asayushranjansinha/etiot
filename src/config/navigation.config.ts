@@ -31,7 +31,12 @@ export const navigationConfig: NavItem[] = [
     roles: ["TPI_Engineer"],
     children: [
       {
-        label: "Patrolman Assignment",
+        label: "Assignment List",
+        path: "/assignments/list",
+        icon: "List",
+      },
+      {
+        label: "Assign Patrolman",
         path: "/assignments/patrolman",
         icon: "UserPlus",
       },

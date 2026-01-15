@@ -35,6 +35,8 @@ export interface Checkpoint {
   longitude: number;
   sequence: number;
   description?: string;
+  status?: string;
+  type?: string;
 }
 
 /**
