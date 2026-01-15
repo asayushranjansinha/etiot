@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableRow } from "@/components/ui/table";
 import { patrolsApi } from "@/api";
-import type { PatrolRoute } from "@/types";
+import type { PatrolRoute, Anomaly } from "@/types";
 import {
   ChevronLeft,
   Share,
@@ -29,7 +29,7 @@ function ReportField({
 }: {
   label: string;
   value: string;
-  icon?: any;
+  icon?: React.ElementType;
   required?: boolean;
 }) {
   return (
@@ -54,7 +54,7 @@ function ReportField({
 /**
  * Anomaly Section Component
  */
-function AnomalySection({ anomaly }: { anomaly: any }) {
+function AnomalySection({ anomaly }: { anomaly: Anomaly }) {
   return (
     <div className="p-6 border border-gray-100 bg-white space-y-6 text-left">
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -372,6 +372,9 @@ function RouteDetailsPage() {
                 id: "issue-001",
                 type: "Steel pipeline",
                 location: "40.712683, -74.006027",
+                severity: "High",
+                status: "Open",
+                date: "20 Nov, 2025",
                 description:
                   "Added more detailed information about the work completed and add clearer photos of the site.",
               }}
@@ -382,6 +385,9 @@ function RouteDetailsPage() {
                 id: "issue-002",
                 type: "Unauthorised excavation",
                 location: "40.712683, -74.006027",
+                severity: "Medium",
+                status: "Open",
+                date: "20 Nov, 2025",
                 description:
                   "Added more detailed information about the work completed and add clearer photos of the site.",
               }}

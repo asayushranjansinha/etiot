@@ -1,3 +1,4 @@
+import { useState, useEffect } from "react";
 import { useAppSelector } from "@/hooks";
 import { PageHeader } from "@/components/common/PageHeader";
 import {
@@ -8,6 +9,9 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { ROLE_DISPLAY_NAMES } from "@/config/constants";
+import { patrolsApi } from "@/api";
+import { Skeleton } from "@/components/ui/skeleton";
+import type { DashboardStats } from "@/types";
 
 // Role-specific dashboard content imports
 import { TPIEngineerDashboard } from "../components/role-views/TPIEngineerView";
@@ -20,6 +24,23 @@ import { PatrolmanDashboard } from "../components/role-views/PatrolmanView";
  */
 function DashboardPage() {
   const { user } = useAppSelector((state) => state.auth);
+  const [stats, setStats] = useState<DashboardStats | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    const fetchStats = async () => {
+      setIsLoading(true);
+      try {
+        const data = await patrolsApi.getDashboardStats();
+        setStats(data);
+      } catch (error) {
+        console.error("Failed to fetch dashboard stats:", error);
+      } finally {
+        setIsLoading(false);
+      }
+    };
+    fetchStats();
+  }, []);
 
   if (!user) {
     return null;
@@ -56,19 +77,27 @@ function DashboardPage() {
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         <StatsCard
           title="Active Patrols"
-          value="12"
-          description="+2 from yesterday"
+          value={stats?.activePatrols?.toString()}
+          description={stats?.activeChange}
+          isLoading={isLoading}
         />
         <StatsCard
           title="Pending Tasks"
-          value="8"
-          description="4 high priority"
+          value={stats?.pendingTasks?.toString()}
+          description={stats?.pendingChange}
+          isLoading={isLoading}
         />
-        <StatsCard title="Incidents" value="3" description="1 resolved today" />
+        <StatsCard
+          title="Incidents"
+          value={stats?.incidentsFound?.toString()}
+          description={stats?.incidentsChange}
+          isLoading={isLoading}
+        />
         <StatsCard
           title="Completion Rate"
-          value="94%"
-          description="+5% this week"
+          value={stats?.completionRate}
+          description={stats?.rateChange}
+          isLoading={isLoading}
         />
       </div>
 
@@ -85,10 +114,12 @@ function StatsCard({
   title,
   value,
   description,
+  isLoading,
 }: {
   title: string;
-  value: string;
-  description: string;
+  value?: string;
+  description?: string;
+  isLoading?: boolean;
 }) {
   return (
     <Card>
@@ -96,8 +127,17 @@ function StatsCard({
         <CardTitle className="text-sm font-medium">{title}</CardTitle>
       </CardHeader>
       <CardContent>
-        <div className="text-2xl font-bold">{value}</div>
-        <p className="text-xs text-muted-foreground">{description}</p>
+        {isLoading ? (
+          <div className="space-y-2">
+            <Skeleton className="h-7 w-1/2" />
+            <Skeleton className="h-4 w-3/4" />
+          </div>
+        ) : (
+          <>
+            <div className="text-2xl font-bold">{value || "0"}</div>
+            <p className="text-xs text-muted-foreground">{description}</p>
+          </>
+        )}
       </CardContent>
     </Card>
   );

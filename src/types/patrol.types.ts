@@ -77,3 +77,16 @@ export interface PaginatedResponse<T> {
     totalPages: number;
   };
 }
+/**
+ * Dashboard statistics
+ */
+export interface DashboardStats {
+  activePatrols: number;
+  pendingTasks: number;
+  incidentsFound: number;
+  completionRate: string;
+  activeChange: string;
+  pendingChange: string;
+  incidentsChange: string;
+  rateChange: string;
+}

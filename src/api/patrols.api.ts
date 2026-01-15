@@ -14,11 +14,6 @@ const delay = (ms: number): Promise<void> =>
   new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
- * Local mutable copies for simulation purposes
- */
-let mockRoutesLocal = [...MOCK_ROUTES];
-
-/**
  * Mock data for pagination demo (larger set)
  */
 const paginationDemoData: Patrol[] = Array.from({ length: 47 }, (_, i) => ({
@@ -51,6 +46,12 @@ const paginationDemoData: Patrol[] = Array.from({ length: 47 }, (_, i) => ({
 }));
 
 /**
+ * Local mutable copies for simulation purposes
+ */
+let mockRoutesLocal = [...MOCK_ROUTES];
+let mockPatrolsLocal = [...paginationDemoData];
+
+/**
  * Patrols API with server-side pagination
  */
 export const patrolsApi = {
@@ -65,7 +66,7 @@ export const patrolsApi = {
 
     const { page, pageSize, sortBy = "date", sortOrder = "desc" } = params;
 
-    const sortedData = [...paginationDemoData].sort((a, b) => {
+    const sortedData = [...mockPatrolsLocal].sort((a, b) => {
       const aValue = a[sortBy as keyof Patrol];
       const bValue = b[sortBy as keyof Patrol];
       if (typeof aValue === "string" && typeof bValue === "string") {
@@ -89,6 +90,25 @@ export const patrolsApi = {
         totalItems,
         totalPages,
       },
+    };
+  },
+
+  /**
+   * Get dashboard statistics
+   */
+  getDashboardStats: async () => {
+    await delay(400);
+    return {
+      activePatrols: mockPatrolsLocal.filter((p) => p.status === "in_progress")
+        .length,
+      pendingTasks: mockPatrolsLocal.filter((p) => p.status === "pending")
+        .length,
+      incidentsFound: 3, // Mock value for now
+      completionRate: "94%",
+      activeChange: "+2 from yesterday",
+      pendingChange: "4 high priority",
+      incidentsChange: "1 resolved today",
+      rateChange: "+5% this week",
     };
   },
 
@@ -117,10 +137,38 @@ export const patrolsApi = {
     checkpoints: Checkpoint[]
   ): Promise<{ success: boolean }> => {
     await delay(300);
-    const route = mockRoutesLocal.find((r) => r.id === routeId);
-    if (route) {
-      route.checkpoints = checkpoints;
+    const routeIndex = mockRoutesLocal.findIndex((r) => r.id === routeId);
+    if (routeIndex !== -1) {
+      mockRoutesLocal[routeIndex] = {
+        ...mockRoutesLocal[routeIndex],
+        checkpoints,
+      };
+      return { success: true };
     }
-    return { success: true };
+    return { success: false };
+  },
+
+  /**
+   * Assign a patrolman to a route
+   */
+  assignPatrolman: async (assignment: Partial<Patrol>): Promise<Patrol> => {
+    await delay(800);
+    const newPatrol: Patrol = {
+      id: `PTR-${String(mockPatrolsLocal.length + 1).padStart(3, "0")}`,
+      patrolman: assignment.patrolman || "Unassigned",
+      patrolmanId: assignment.patrolmanId || "usr_000",
+      route: assignment.route || "Unknown Route",
+      routeId: assignment.routeId || "RTE-000",
+      date: assignment.date || new Date().toISOString().split("T")[0],
+      startTime: assignment.startTime || "09:00",
+      endTime: assignment.endTime || "17:00",
+      status: "pending",
+      checkpointsCompleted: 0,
+      totalCheckpoints: assignment.totalCheckpoints || 5,
+      ...assignment,
+    } as Patrol;
+
+    mockPatrolsLocal = [newPatrol, ...mockPatrolsLocal];
+    return newPatrol;
   },
 };

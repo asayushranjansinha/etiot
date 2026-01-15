@@ -2,6 +2,11 @@ import { MOCK_INCIDENTS } from "./mock.data";
 import type { Incident } from "@/types";
 
 /**
+ * Local mutable state for incidents
+ */
+let mockIncidentsLocal = [...MOCK_INCIDENTS];
+
+/**
  * Incident API service (Mock)
  */
 export const incidentsApi = {
@@ -11,7 +16,17 @@ export const incidentsApi = {
   getIncidents: async (): Promise<Incident[]> => {
     // Simulate API delay
     await new Promise((resolve) => setTimeout(resolve, 800));
-    return MOCK_INCIDENTS;
+    return mockIncidentsLocal;
+  },
+
+  /**
+   * Get recent incidents for dashboard
+   */
+  getRecentIncidents: async (count: number = 3): Promise<Incident[]> => {
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    return [...mockIncidentsLocal]
+      .sort((a, b) => b.date.localeCompare(a.date))
+      .slice(0, count);
   },
 
   /**
@@ -19,7 +34,7 @@ export const incidentsApi = {
    */
   getIncidentById: async (id: string): Promise<Incident | undefined> => {
     await new Promise((resolve) => setTimeout(resolve, 500));
-    return MOCK_INCIDENTS.find((inc) => inc.id === id);
+    return mockIncidentsLocal.find((inc) => inc.id === id);
   },
 
   /**
@@ -38,7 +53,8 @@ export const incidentsApi = {
       date: new Date().toISOString().split("T")[0],
       ...incident,
     };
-    // In a real app, we'd push to the array or DB
+
+    mockIncidentsLocal = [newIncident, ...mockIncidentsLocal];
     return newIncident;
   },
 };

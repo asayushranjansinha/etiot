@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useParams, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { EsriMap } from "@/components/map/EsriMap";
@@ -31,7 +31,7 @@ import {
   Loader2,
 } from "lucide-react";
 import { patrolsApi } from "@/api";
-import type { Checkpoint } from "@/types";
+import type { Checkpoint, PatrolRoute } from "@/types";
 
 /**
  * Sortable Checkpoint Row Component
@@ -130,78 +130,81 @@ function SortableCheckpointRow({
  * Patrol Assignment page redesigned for high-fidelity compliance
  */
 function PatrolmanAssignmentPage() {
+  const navigate = useNavigate();
   const { routeId } = useParams<{ routeId?: string }>();
+  const [route, setRoute] = useState<PatrolRoute | null>(null);
   const [checkpoints, setCheckpoints] = useState<Checkpoint[]>([]);
   const [isLoading, setIsLoading] = useState(false);
+  const [isAssigning, setIsAssigning] = useState(false);
 
   useEffect(() => {
-    if (routeId) {
-      const fetchRoute = async () => {
-        setIsLoading(true);
-        try {
-          const route = await patrolsApi.getRouteById(routeId);
-          if (route) {
-            // Map status and type for initial data
+    const loadData = async () => {
+      setIsLoading(true);
+      try {
+        if (routeId) {
+          const fetchedRoute = await patrolsApi.getRouteById(routeId);
+          if (fetchedRoute) {
+            setRoute(fetchedRoute);
             setCheckpoints(
-              route.checkpoints.map((cp) => ({
+              fetchedRoute.checkpoints.map((cp) => ({
                 ...cp,
                 status: cp.status || "pending",
                 type:
                   cp.type ||
                   (cp.sequence === 1
                     ? "Start point"
-                    : cp.sequence === route.checkpoints.length
+                    : cp.sequence === fetchedRoute.checkpoints.length
                     ? "End point"
                     : "Steel pipeline"),
               }))
             );
           }
-        } finally {
-          setIsLoading(false);
+        } else {
+          // Default initial state
+          setCheckpoints([
+            {
+              id: "1",
+              sequence: 1,
+              name: "Chembur naka",
+              latitude: 40.712683,
+              longitude: -74.006027,
+              status: "pending",
+              type: "Start point",
+            },
+            {
+              id: "2",
+              sequence: 2,
+              name: "Valve station 1",
+              latitude: 40.712683,
+              longitude: -74.006027,
+              status: "pending",
+              type: "Steel pipeline",
+            },
+            {
+              id: "3",
+              sequence: 3,
+              name: "Junction box 2",
+              latitude: 40.712683,
+              longitude: -74.006027,
+              status: "pending",
+              type: "Steel pipeline",
+            },
+            {
+              id: "4",
+              sequence: 4,
+              name: "End point",
+              latitude: 40.712683,
+              longitude: -74.006027,
+              status: "pending",
+              type: "End point",
+            },
+          ]);
         }
-      };
-      fetchRoute();
-    } else {
-      // Default initial state
-      setCheckpoints([
-        {
-          id: "1",
-          sequence: 1,
-          name: "Chembur naka",
-          latitude: 40.712683,
-          longitude: -74.006027,
-          status: "pending",
-          type: "Start point",
-        },
-        {
-          id: "2",
-          sequence: 2,
-          name: "Valve station 1",
-          latitude: 40.712683,
-          longitude: -74.006027,
-          status: "pending",
-          type: "Steel pipeline",
-        },
-        {
-          id: "3",
-          sequence: 3,
-          name: "Junction box 2",
-          latitude: 40.712683,
-          longitude: -74.006027,
-          status: "pending",
-          type: "Steel pipeline",
-        },
-        {
-          id: "4",
-          sequence: 4,
-          name: "End point",
-          latitude: 40.712683,
-          longitude: -74.006027,
-          status: "pending",
-          type: "End point",
-        },
-      ]);
-    }
+      } finally {
+        setIsLoading(false);
+      }
+    };
+    loadData();
   }, [routeId]);
 
   const sensors = useSensors(
@@ -230,9 +233,27 @@ function PatrolmanAssignmentPage() {
     });
   };
 
+  const handleAssign = async () => {
+    setIsAssigning(true);
+    try {
+      await patrolsApi.assignPatrolman({
+        patrolman: "Ravi Kumar",
+        patrolmanId: "usr_pat_002",
+        route: route?.name || "Manual Route",
+        routeId: routeId || "RTE-MAN-001",
+        totalCheckpoints: checkpoints.length,
+      });
+      navigate("/assignments/list");
+    } catch (error) {
+      console.error("Failed to assign patrolman:", error);
+    } finally {
+      setIsAssigning(false);
+    }
+  };
+
   if (isLoading) {
     return (
-      <div className="flex items-center justify-center min-h-screen">
+      <div className="flex h-[80vh] items-center justify-center">
         <Loader2 className="h-8 w-8 animate-spin text-blue-600" />
       </div>
     );
@@ -387,15 +408,31 @@ function PatrolmanAssignmentPage() {
           <Button
             variant="outline"
             className="border-blue-500 text-blue-600 font-bold rounded-full px-12 text-xs h-12"
+            onClick={() => navigate("/assignments/list")}
           >
             Cancel
           </Button>
           <div className="flex items-center gap-4">
-            <Button variant="ghost" className="text-blue-600 font-bold text-xs">
+            <Button
+              variant="ghost"
+              className="text-blue-600 font-bold text-xs"
+              onClick={() => navigate("/assignments/list")}
+            >
               Save as draft
             </Button>
-            <Button className="bg-[#1556B8] hover:bg-blue-700 text-white font-bold rounded-full px-12 text-xs h-12">
-              Assign patrolman
+            <Button
+              className="bg-[#1556B8] hover:bg-blue-700 text-white font-bold rounded-full px-12 text-xs h-12"
+              onClick={handleAssign}
+              disabled={isAssigning}
+            >
+              {isAssigning ? (
+                <>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  Assigning...
+                </>
+              ) : (
+                "Assign patrolman"
+              )}
             </Button>
           </div>
         </div>

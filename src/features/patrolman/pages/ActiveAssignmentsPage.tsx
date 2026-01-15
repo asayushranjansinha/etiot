@@ -12,7 +12,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Clock, MapPin, CheckSquare, Camera, AlertCircle } from "lucide-react";
 import { tasksApi } from "@/api";
 import { useAppSelector } from "@/hooks";
-import type { Patrol } from "@/types";
+import type { Patrol, PatrolStatus } from "@/types";
 
 /**
  * Active Assignments page for Patrolman
@@ -22,21 +22,42 @@ function ActiveAssignmentsPage() {
   const [tasks, setTasks] = useState<Patrol[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
+  const fetchTasks = async () => {
+    if (!user) return;
+    setIsLoading(true);
+    try {
+      const data = await tasksApi.getActiveTasks(user.id);
+      setTasks(data);
+    } catch (error) {
+      console.error("Failed to fetch active tasks:", error);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
   useEffect(() => {
-    const fetchTasks = async () => {
-      if (!user) return;
-      setIsLoading(true);
-      try {
-        const data = await tasksApi.getActiveTasks(user.id);
-        setTasks(data);
-      } catch (error) {
-        console.error("Failed to fetch active tasks:", error);
-      } finally {
-        setIsLoading(false);
-      }
-    };
     fetchTasks();
   }, [user]);
+
+  const handleStatusUpdate = async (taskId: string, currentStatus: string) => {
+    const newStatus =
+      currentStatus === "pending" ? "in_progress" : currentStatus;
+    if (newStatus === currentStatus) return; // Already in progress
+
+    try {
+      await tasksApi.updateTaskStatus(taskId, newStatus as PatrolStatus);
+      await fetchTasks(); // Refresh list to show updated status
+    } catch (error) {
+      console.error("Failed to update task status:", error);
+    }
+  };
+
+  const handleAddPhoto = () => {
+    // Simulated photo upload
+    alert(
+      "Photo upload triggered. In a real integration, this would open the camera/gallery and upload to the server via API."
+    );
+  };
 
   return (
     <div className="space-y-6">
@@ -78,7 +99,7 @@ function ActiveAssignmentsPage() {
             >
               <CardHeader>
                 <div className="flex items-start justify-between">
-                  <div>
+                  <div className="text-left">
                     <CardTitle className="flex items-center gap-2">
                       <MapPin className="h-5 w-5 text-primary" />
                       {task.route}
@@ -126,13 +147,17 @@ function ActiveAssignmentsPage() {
                 </div>
 
                 <div className="flex items-center gap-2">
-                  <Button size="sm">
+                  <Button
+                    size="sm"
+                    className="bg-blue-600 hover:bg-blue-700"
+                    onClick={() => handleStatusUpdate(task.id, task.status)}
+                  >
                     <CheckSquare className="mr-2 h-4 w-4" />
                     {task.status === "in_progress"
                       ? "Continue Patrol"
                       : "Start Patrol"}
                   </Button>
-                  <Button size="sm" variant="outline">
+                  <Button size="sm" variant="outline" onClick={handleAddPhoto}>
                     <Camera className="mr-2 h-4 w-4" />
                     Add Photo
                   </Button>

@@ -23,3 +23,16 @@ export interface Incident {
   assignee?: string;
   attachments?: string[];
 }
+/**
+ * Anomaly details for route reports
+ */
+export interface Anomaly {
+  id: string;
+  title: string;
+  type: string;
+  location: string;
+  severity: IncidentSeverity;
+  status: IncidentStatus;
+  description: string;
+  date: string;
+}
